@@ -35,7 +35,7 @@ function InputPage() {
         <CodeInputForm
           initialCode={state.code}
           initialLanguage={state.language}
-          onSubmit={({ code, language }) => submit(code, language)}
+          onSubmit={({ code, language, apiKey }) => submit(code, language, apiKey)}
           isSubmitting={isLoading}
         />
         {isLoading && <ReviewLoading />}
