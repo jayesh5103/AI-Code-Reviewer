@@ -147,16 +147,20 @@ export function useReviewSubmit() {
   const { dispatch } = useReview();
   const navigate = useNavigate();
 
-  return async function submit(code, language) {
+  return async function submit(code, language, apiKey = "") {
     dispatch({ type: "SUBMIT_START", code, language });
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
     try {
       const apiBase = import.meta.env.VITE_API_URL || "";
+      const headers = { "Content-Type": "application/json" };
+      if (apiKey && apiKey.trim()) {
+        headers["X-Groq-Api-Key"] = apiKey.trim();
+      }
       const response = await fetch(`${apiBase}/api/review`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ code, language }),
         signal: controller.signal,
       });

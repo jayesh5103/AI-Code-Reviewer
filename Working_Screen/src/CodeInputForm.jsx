@@ -19,6 +19,37 @@ const LANGUAGE_OPTIONS = [
  * @param {(payload: { code: string, language: "python" | "javascript" }) => void} onSubmit
  * @param {boolean} isSubmitting - disables the button and swaps its label while a review is in flight
  */
+const SAMPLE_SNIPPETS = {
+  python: {
+    language: "python",
+    code: `import os
+
+def process_items(items=[]):
+    try:
+        total = 0
+        for item in items:
+            if item == None:
+                continue
+            total += item
+        return total
+    except:
+        return 0`,
+  },
+  javascript: {
+    language: "javascript",
+    code: `var userAge = "25";
+
+function checkAccess(age) {
+  if (age == 25) {
+    return "Granted";
+  }
+  try {
+    return eval("age + 1");
+  } catch (err) {}
+}`,
+  },
+};
+
 export default function CodeInputForm({
   initialCode = "",
   initialLanguage = "auto",
@@ -27,6 +58,8 @@ export default function CodeInputForm({
 }) {
   const [code, setCode] = useState(initialCode);
   const [language, setLanguage] = useState(initialLanguage);
+  const [apiKey, setApiKey] = useState("");
+  const [showKeyInput, setShowKeyInput] = useState(false);
   const [errors, setErrors] = useState({});
 
   function handleCodeChange(e) {
@@ -63,15 +96,32 @@ export default function CodeInputForm({
     const { nextErrors, resolvedLanguage } = validate();
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length === 0) {
-      onSubmit({ code, language: resolvedLanguage });
+      onSubmit({ code, language: resolvedLanguage, apiKey });
     }
+  }
+
+  function loadSample(key) {
+    const sample = SAMPLE_SNIPPETS[key];
+    setCode(sample.code);
+    setLanguage(sample.language);
+    setErrors({});
   }
 
   return (
     <form className="code-input-form" onSubmit={handleSubmit} noValidate>
-      <label className="code-input-form__label" htmlFor="code-textarea">
-        Paste your code
-      </label>
+      <div className="code-input-form__header">
+        <label className="code-input-form__label" htmlFor="code-textarea">
+          Paste your code
+        </label>
+        <div className="code-input-form__samples">
+          <button type="button" className="code-input-form__sample-btn" onClick={() => loadSample("python")}>
+            Python sample
+          </button>
+          <button type="button" className="code-input-form__sample-btn" onClick={() => loadSample("javascript")}>
+            JS sample
+          </button>
+        </div>
+      </div>
       <textarea
         id="code-textarea"
         className={`code-input-form__textarea ${errors.code ? "has-error" : ""}`}
@@ -113,6 +163,27 @@ export default function CodeInputForm({
         <p className="code-input-form__error" id="language-error" role="alert">
           {errors.language}
         </p>
+      )}
+
+      <div className="code-input-form__key-toggle">
+        <button
+          type="button"
+          className="code-input-form__sample-btn"
+          onClick={() => setShowKeyInput((prev) => !prev)}
+        >
+          {showKeyInput ? "Hide Groq API key" : "Optional: Add Groq API key for AI mode"}
+        </button>
+      </div>
+
+      {showKeyInput && (
+        <input
+          type="password"
+          className="code-input-form__key-input"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          placeholder="gsk_... (leave blank for built-in static analysis)"
+          aria-label="Optional Groq API key"
+        />
       )}
     </form>
   );
