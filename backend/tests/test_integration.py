@@ -2,6 +2,7 @@ import pytest
 import sys
 import os
 import subprocess
+from types import SimpleNamespace
 from unittest.mock import patch
 
 # Add parent directory to path so main can be imported
@@ -19,6 +20,46 @@ client = TestClient(app)
 # Integration Tests
 # ---------------------------------------------------------------------------
 
+_LIVE_KEY_SKIP = pytest.mark.skipif(
+    not os.getenv("GROQ_API_KEY"),
+    reason="Requires GROQ_API_KEY for live Groq API integration check",
+)
+
+
+def test_integration_ai_mocked_client():
+    """
+    Verify the full /api/review -> TF-IDF RAG -> Groq response parsing seam
+    deterministically using a fake Groq client (no external API secret required).
+    """
+    fake_payload = (
+        '{"issues": [{"severity": "style", "line": 1, "title": "Missing type annotations", '
+        '"explanation": "Per PEP 484 type hints, add parameter and return annotations."}]}'
+    )
+    fake_resp = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=fake_payload))],
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=20, total_tokens=30),
+    )
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: fake_resp))
+    )
+
+    original_client = main._ai_client
+    try:
+        main._ai_client = fake_client
+        response = client.post(
+            "/api/review",
+            json={"code": "def add_nums(a, b):\n    return a + b\n", "language": "python"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["source"] == "ai"
+        assert len(data["issues"]) == 1
+        assert data["issues"][0]["severity"] == "style"
+    finally:
+        main._ai_client = original_client
+
+
+@_LIVE_KEY_SKIP
 def test_integration_ai_success():
     """
     Submit a valid python snippet, hit the real Groq API, and check that the 
@@ -78,6 +119,7 @@ def test_integration_fallback_on_api_error():
             # Restore original client
             main._ai_client = original_client
 
+@_LIVE_KEY_SKIP
 def test_integration_rag_grounding():
     """
     Submit a Python code snippet with a style issue (missing type hints) and check 
